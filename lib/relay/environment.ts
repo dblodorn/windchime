@@ -2,7 +2,7 @@
 // text; that route forwards only ids the Relay compiler wrote from this app's source and adds the API key
 // (app/api/graphql/route.ts). Browser-only: created lazily from a client component.
 import { Environment, Network, RecordSource, Store } from "relay-runtime";
-import type { GraphQLResponse, RequestParameters, Variables } from "relay-runtime";
+import type { CacheConfig, GraphQLResponse, RequestParameters, Variables } from "relay-runtime";
 
 // An error from the API (or the route), with its `extensions.code`.
 export class ApiError extends Error {
@@ -14,7 +14,9 @@ export class ApiError extends Error {
   }
 }
 
-async function fetchOperation(params: RequestParameters, variables: Variables): Promise<GraphQLResponse> {
+// A commit with `cacheConfig: { metadata: { withPlace: true } }` (SAVE WITH LOCATION) posts `withPlace: true`, which
+// asks the route to add the visitor's place on the server; a place is never sent from here.
+async function fetchOperation(params: RequestParameters, variables: Variables, cacheConfig?: CacheConfig): Promise<GraphQLResponse> {
   if (!params.id) throw new Error(`Operation ${params.name} was not persisted. Run \`pnpm relay\`.`);
   let res: Response;
   try {
@@ -22,7 +24,7 @@ async function fetchOperation(params: RequestParameters, variables: Variables): 
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ id: params.id, variables }),
+      body: JSON.stringify({ id: params.id, variables, ...(cacheConfig?.metadata?.withPlace === true ? { withPlace: true } : {}) }),
     });
   } catch {
     throw new ApiError("API_UNAVAILABLE", "The dmbk API could not be reached.");

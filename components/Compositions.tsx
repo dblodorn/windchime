@@ -11,7 +11,7 @@ import type { RecordSourceSelectorProxy } from "relay-runtime";
 import { relayEnvironment } from "../lib/relay/environment";
 import * as Sh from "../lib/share";
 import * as D from "../lib/device";
-import { Badge, Button, TextField } from "@dblodorn/sound-ui";
+import { Badge, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, TextField } from "@dblodorn/sound-ui";
 import type { CompositionsQuery } from "./__generated__/CompositionsQuery.graphql";
 import type { CompositionsPaginationQuery } from "./__generated__/CompositionsPaginationQuery.graphql";
 import type { Compositions_list$key } from "./__generated__/Compositions_list.graphql";
@@ -59,6 +59,7 @@ const RowFragment = graphql`
     yours(creatorKey: $yoursKey)
     unitCount
     createdAt
+    place { city region country }
     units { instrument volume tubes wind decay cutoff resonance root scale voice patch channel midiMode notes x y rank }
   }
 `;
@@ -117,13 +118,49 @@ export function shareComposition(units: Sh.Unit[]): Promise<string | null> {
   });
 }
 
+// The visitor's approximate place for the ADD LOCATION? dialog, looked up once per visit from /api/place (the
+// server reads the platform's headers); a failed lookup is forgotten and shows as none. Only the save itself, on the
+// server, attaches a place: this one is just shown.
+let placeLookup: Promise<Sh.PlaceParts | null> | null = null;
+function lookUpPlace(): Promise<Sh.PlaceParts | null> {
+  placeLookup ??= fetch("/api/place", { credentials: "same-origin", cache: "no-store" })
+    .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((b: { place?: Sh.PlaceParts | null }) => b.place ?? null)
+    .catch(() => { placeLookup = null; return null; });
+  return placeLookup;
+}
+
+// The last answer, which only decides the focused button (never saves on its own).
+const ANSWER_KEY = "windchime.savePlace";
+const readAnswer = () => { try { return localStorage.getItem(ANSWER_KEY) === "yes"; } catch { return false; } };
+const writeAnswer = (yes: boolean) => { try { localStorage.setItem(ANSWER_KEY, yes ? "yes" : "no"); } catch {} };
+
 function Save({ getUnits }: { getUnits: () => Sh.Unit[] }) {
-  const [commit, saving] = useMutation<CompositionsSaveMutation>(SaveMutation);
+  // a commit function that passes SAVE WITH LOCATION to the network layer (lib/relay/environment.ts)
+  const withPlace = useRef(false);
+  const [commit, saving] = useMutation<CompositionsSaveMutation>(SaveMutation, (env, config) =>
+    commitMutation<CompositionsSaveMutation>(env, { ...config, cacheConfig: { metadata: { withPlace: withPlace.current } } }));
   const [saved, setSaved] = useState(false);
   const [msg, setMsg] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [place, setPlace] = useState<{ text: string | null } | null>(null); // null while looking up
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onSave = () => {
+  const yesRef = useRef<HTMLButtonElement>(null), noRef = useRef<HTMLButtonElement>(null);
+  const focusAnswer = () => (readAnswer() ? yesRef : noRef).current?.focus();
+
+  const ask = () => {
     setMsg("");
+    setAsking(true);
+    setPlace(null);
+    lookUpPlace().then(p => setPlace({ text: Sh.placeText(p) }));
+  };
+  // once the place is known, focus the remembered answer (the buttons were disabled while looking up)
+  useEffect(() => { if (asking && place?.text) focusAnswer(); }, [asking, place]);
+
+  const save = (located: boolean) => {
+    if (place?.text) writeAnswer(located);
+    setAsking(false);
+    withPlace.current = located;
     const key = D.ensureKey();
     commit({
       variables: saveVariables(getUnits(), key),
@@ -134,8 +171,34 @@ function Save({ getUnits }: { getUnits: () => Sh.Unit[] }) {
   };
   return (
     <div className="grid gap-2">
-      <Button className="h-11 w-full" onClick={onSave} disabled={saving}>{saving ? "SAVING…" : saved ? "SAVED" : "SAVE"}</Button>
+      <Button className="h-11 w-full" onClick={ask} disabled={saving}>{saving ? "SAVING…" : saved ? "SAVED" : "SAVE"}</Button>
       {msg && <Line>{msg}</Line>}
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent onOpenAutoFocus={e => { if (place?.text) { e.preventDefault(); focusAnswer(); } }}>
+          <DialogHeader>
+            <div className="flex items-baseline gap-2">
+              <DialogTitle>ADD LOCATION?</DialogTitle>
+              <span className="lead" />
+              <DialogClose asChild><Button>CLOSE</Button></DialogClose>
+            </div>
+            <DialogDescription className={NOTE}>
+              {!place ? "LOOKING UP…" : place.text
+                ? <>Add your approximate location to this save? <b>{place.text}</b>, guessed from your connection, and its map point will be public with the composition.</>
+                : "NO LOCATION FOUND"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {place && !place.text ? (
+              <Button className="h-11 w-full" onClick={() => save(false)}>SAVE</Button>
+            ) : (
+              <>
+                <Button ref={yesRef} className="h-11 w-full" disabled={!place} onClick={() => save(true)}>SAVE WITH LOCATION</Button>
+                <Button ref={noRef} className="h-11 w-full" disabled={!place} onClick={() => save(false)}>SAVE WITHOUT LOCATION</Button>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -155,6 +218,7 @@ function Row({ row, onOpen }: { row: Compositions_row$data; onOpen: OpenRow }) {
           {row.yours && <Badge title="SAVED FROM THIS DEVICE">YOURS</Badge>}
         </span>{" "}
         <time dateTime={row.createdAt} className="text-[10px] tracking-[.08em]">{savedAt(row.createdAt)}</time>
+        {Sh.placeText(row.place) && <>{" "}<span className="text-[10px] tracking-[.08em]">{Sh.placeText(row.place)}</span></>}
       </button>
     </li>
   );
