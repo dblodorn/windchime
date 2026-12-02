@@ -49,8 +49,8 @@
 
   Verify that `/changelog` shows the entry.
 - [x] 4.2 Run `pnpm typecheck` and `pnpm build`, both passing.
-- [ ] 4.3 Check on a Vercel preview:
+- [x] 4.3 Check on a Vercel preview:
   - the dialog shows a real place;
   - a save with location shows it in the row and the card;
   - a `curl` with forged `x-vercel-ip-city` gets the real place from `/api/place`, not the forged one.
-- [ ] 4.4 Wait for windchime#44 to be merged before archiving, because the `composition-routes` and `saved-compositions` deltas build on its specs. Verify that `openspec validate composition-location --strict` no longer reports that archive would refuse the delta.
+- [x] 4.4 Wait for windchime#44 to be merged before archiving, because the `composition-routes` and `saved-compositions` deltas build on its specs. Verify that `openspec validate composition-location --strict` no longer reports that archive would refuse the delta.
