@@ -269,3 +269,11 @@ export function compositionHex(globalId: string): string | null {
   const m = /^ChimeComposition:([0-9a-f]{24})$/.exec(s);
   return m ? m[1] : null;
 }
+
+// A saved composition's approximate place (only when its saver agreed), shown as `NEAR OAKLAND, CA, US`: the parts
+// present, in that order. The point (latitude, longitude) is stored for a later map and never shown here.
+export interface PlaceParts { readonly city?: string | null; readonly region?: string | null; readonly country?: string | null }
+export function placeText(place: PlaceParts | null | undefined): string | null {
+  const parts = [place?.city, place?.region, place?.country].map(p => p?.trim()).filter(Boolean);
+  return parts.length ? "NEAR " + parts.join(", ").toUpperCase() : null;
+}

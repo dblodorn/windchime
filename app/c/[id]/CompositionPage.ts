@@ -12,6 +12,7 @@ const Query = graphql`
       __typename
       ... on ChimeComposition {
         title
+        place { city region country }
         units { instrument volume tubes wind decay cutoff resonance root scale voice patch channel midiMode notes x y rank }
       }
     }
@@ -19,7 +20,7 @@ const Query = graphql`
 `;
 
 export type Loaded =
-  | { kind: "found"; id: string; title: string; units: Sh.UnitFields[] }
+  | { kind: "found"; id: string; title: string; place: string | null; units: Sh.UnitFields[] } // place: `NEAR …`
   | { kind: "missing" } // malformed id, hidden or missing: a 404
   | { kind: "error" }; // the API couldn't be reached, or sent units this build can't open
 
@@ -34,5 +35,5 @@ export const loadComposition = cache(async (id: string): Promise<Loaded> => {
   const node = body.data.node;
   if (!node || node.__typename !== "ChimeComposition") return { kind: "missing" };
   const units = Sh.fromSaved(node.units);
-  return units ? { kind: "found", id, title: node.title, units } : { kind: "error" };
+  return units ? { kind: "found", id, title: node.title, place: Sh.placeText(node.place), units } : { kind: "error" };
 });

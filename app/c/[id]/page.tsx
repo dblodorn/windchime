@@ -12,7 +12,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await loadComposition((await params).id);
   if (c.kind !== "found") return {};
   const title = `${c.title} · Chime`;
-  return { title, openGraph: { title }, twitter: { title } };
+  // the place (only when its saver agreed) goes in the description; without one, the site's description stands
+  if (!c.place) return { title, openGraph: { title }, twitter: { title } };
+  const description = `${c.title} · ${c.place}`;
+  return { title, description, openGraph: { title, description }, twitter: { title, description } };
 }
 
 // /c/<24-hex id>: the player with that saved composition, muted (opening an address isn't a tap). Missing or hidden

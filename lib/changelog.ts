@@ -14,6 +14,7 @@ export type ChangeType = keyof typeof TYPES;
 export interface Change { date: string; type: ChangeType; text: string }
 
 export const CHANGELOG: Change[] = [
+  { date: "2026-12-01", type: "FEATURE", text: "SAVE asks whether to add your approximate location to the composition: say yes and the list shows roughly where it was saved from (NEAR OAKLAND, CA, US); say no and it stays anonymous. SHARE never adds one." },
   { date: "2026-11-26", type: "FEATURE", text: "SOLO: rest on a chime's SOUND button (or Tab to it, or hold it on a phone) for SOLO, which mutes every other chime and fades it; SOLO OFF brings back what was sounding before." },
   { date: "2026-11-26", type: "FEATURE", text: "SOUND ON, upper left, turns on every chime at once while the page is silent: on arrival, on a composition's address, or after the browser pauses audio." },
   { date: "2026-11-25", type: "FIX", text: "A composition's address shows its card, with its title, in link previews." },
